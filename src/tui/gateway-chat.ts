@@ -263,6 +263,10 @@ export class GatewayChatClient {
     const res = await this.client.request<{ models?: GatewayModelChoice[] }>("models.list");
     return Array.isArray(res?.models) ? res.models : [];
   }
+
+  async resolveApproval(id: string, decision: string): Promise<void> {
+    await this.client.request("exec.approval.resolve", { id, decision });
+  }
 }
 
 export async function resolveGatewayConnection(

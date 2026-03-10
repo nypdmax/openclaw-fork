@@ -323,6 +323,7 @@ export async function runTui(opts: TuiOptions) {
   let autoMessageSent = false;
   let sessionInfo: SessionInfo = {};
   let lastCtrlCAt = 0;
+  const pendingApprovals: import("./tui-types.js").PendingApproval[] = [];
   let exitRequested = false;
   let activityStatus = "idle";
   let connectionStatus = "connecting";
@@ -445,6 +446,9 @@ export async function runTui(opts: TuiOptions) {
     },
     set lastCtrlCAt(value) {
       lastCtrlCAt = value;
+    },
+    get pendingApprovals() {
+      return pendingApprovals;
     },
   };
 
@@ -889,12 +893,71 @@ export async function runTui(opts: TuiOptions) {
     void loadHistory();
   };
 
+  const handleExecApprovalRequested = (payload: unknown) => {
+    if (!payload || typeof payload !== "object") {
+      return;
+    }
+    const data = payload as {
+      id?: string;
+      request?: { command?: string; planBatch?: unknown };
+      expiresAtMs?: number;
+    };
+    const id = data.id?.trim();
+    if (!id) {
+      return;
+    }
+    const command = data.request?.command ?? "unknown command";
+    const planBatch = data.request?.planBatch as
+      | import("./tui-types.js").PendingApproval["planBatch"]
+      | undefined;
+    const expiresAtMs = data.expiresAtMs ?? Date.now() + 120_000;
+    pendingApprovals.push({ id, command, planBatch, expiresAtMs });
+
+    if (planBatch && Array.isArray(planBatch.entries)) {
+      const risk = planBatch.riskLevel ? ` [risk: ${planBatch.riskLevel}]` : "";
+      chatLog.addSystem(
+        `🔒 Exec plan approval required${risk} — ${planBatch.entries.length} commands:`,
+      );
+      for (const [idx, entry] of planBatch.entries.entries()) {
+        const mode = entry.matchMode ?? "prefix";
+        const intent = entry.intent ? ` — ${entry.intent}` : "";
+        chatLog.addSystem(`  ${idx + 1}. ${entry.command} (${mode})${intent}`);
+      }
+      chatLog.addSystem(`Type /approve to allow, /deny to reject (ID: ${id.slice(0, 8)}…)`);
+    } else {
+      chatLog.addSystem(`🔒 Exec approval required: ${command}`);
+      chatLog.addSystem(`Type /approve to allow, /deny to reject (ID: ${id.slice(0, 8)}…)`);
+    }
+    tui.requestRender();
+  };
+
+  const handleExecApprovalResolved = (payload: unknown) => {
+    if (!payload || typeof payload !== "object") {
+      return;
+    }
+    const data = payload as { id?: string; decision?: string };
+    const id = data.id?.trim();
+    if (!id) {
+      return;
+    }
+    const idx = pendingApprovals.findIndex((a) => a.id === id);
+    if (idx >= 0) {
+      pendingApprovals.splice(idx, 1);
+    }
+  };
+
   client.onEvent = (evt) => {
     if (evt.event === "chat") {
       handleChatEvent(evt.payload);
     }
     if (evt.event === "agent") {
       handleAgentEvent(evt.payload);
+    }
+    if (evt.event === "exec.approval.requested") {
+      handleExecApprovalRequested(evt.payload);
+    }
+    if (evt.event === "exec.approval.resolved") {
+      handleExecApprovalResolved(evt.payload);
     }
   };
 

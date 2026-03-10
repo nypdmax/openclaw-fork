@@ -86,6 +86,16 @@ export type GatewayStatusSummary = {
   };
 };
 
+export type PendingApproval = {
+  id: string;
+  command: string;
+  planBatch?: {
+    entries: Array<{ command: string; intent?: string; matchMode?: string }>;
+    riskLevel?: string;
+  };
+  expiresAtMs: number;
+};
+
 export type TuiStateAccess = {
   agentDefaultId: string;
   sessionMainKey: string;
@@ -106,4 +116,5 @@ export type TuiStateAccess = {
   activityStatus: string;
   statusTimeout: ReturnType<typeof setTimeout> | null;
   lastCtrlCAt: number;
+  pendingApprovals: PendingApproval[];
 };

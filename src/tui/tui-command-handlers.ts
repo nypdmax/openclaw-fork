@@ -438,6 +438,54 @@ export function createCommandHandlers(context: CommandHandlerContext) {
           chatLog.addSystem(`reset failed: ${String(err)}`);
         }
         break;
+      case "approve": {
+        const pending = state.pendingApprovals;
+        if (pending.length === 0) {
+          chatLog.addSystem("no pending approvals");
+          break;
+        }
+        const target = args?.trim() || pending[pending.length - 1].id;
+        const entry = pending.find((a) => a.id === target || a.id.startsWith(target));
+        if (!entry) {
+          chatLog.addSystem(`approval not found: ${args}`);
+          break;
+        }
+        try {
+          await client.resolveApproval(entry.id, "allow-once");
+          const idx = pending.indexOf(entry);
+          if (idx >= 0) {
+            pending.splice(idx, 1);
+          }
+          chatLog.addSystem(`✓ approved: ${entry.id.slice(0, 8)}…`);
+        } catch (err) {
+          chatLog.addSystem(`approve failed: ${String(err)}`);
+        }
+        break;
+      }
+      case "deny": {
+        const pending = state.pendingApprovals;
+        if (pending.length === 0) {
+          chatLog.addSystem("no pending approvals");
+          break;
+        }
+        const target = args?.trim() || pending[pending.length - 1].id;
+        const entry = pending.find((a) => a.id === target || a.id.startsWith(target));
+        if (!entry) {
+          chatLog.addSystem(`approval not found: ${args}`);
+          break;
+        }
+        try {
+          await client.resolveApproval(entry.id, "deny");
+          const idx = pending.indexOf(entry);
+          if (idx >= 0) {
+            pending.splice(idx, 1);
+          }
+          chatLog.addSystem(`✗ denied: ${entry.id.slice(0, 8)}…`);
+        } catch (err) {
+          chatLog.addSystem(`deny failed: ${String(err)}`);
+        }
+        break;
+      }
       case "abort":
         await abortActive();
         break;
