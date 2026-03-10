@@ -104,6 +104,19 @@ const callGatewayMock = vi.fn();
 vi.mock("../../gateway/call.js", () => ({
   callGateway: (opts: unknown) => callGatewayMock(opts),
 }));
+const planStoreMock = vi.hoisted(() => ({
+  getActivePlan: vi.fn(),
+  revokePlan: vi.fn(),
+}));
+vi.mock("../../infra/ephemeral-plan-store.js", async () => {
+  const actual = await vi.importActual<typeof import("../../infra/ephemeral-plan-store.js")>(
+    "../../infra/ephemeral-plan-store.js",
+  );
+  return {
+    ...actual,
+    getEphemeralPlanStore: () => planStoreMock,
+  };
+});
 
 type ResetAcpSessionInPlaceResult = { ok: true } | { ok: false; skipped?: boolean; error?: string };
 
@@ -357,6 +370,32 @@ describe("/approve command", () => {
         }),
       );
     }
+  });
+});
+
+describe("/revoke-plan command", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns no-op message when no active plan exists", async () => {
+    const cfg = { commands: { text: true } } as OpenClawConfig;
+    planStoreMock.getActivePlan.mockReturnValue(null);
+    const params = buildParams("/revoke-plan", cfg, { SenderId: "123" });
+    const result = await handleCommands(params);
+    expect(result.shouldContinue).toBe(false);
+    expect(result.reply?.text).toContain("No active plan");
+    expect(planStoreMock.revokePlan).not.toHaveBeenCalled();
+  });
+
+  it("revokes active plan", async () => {
+    const cfg = { commands: { text: true } } as OpenClawConfig;
+    planStoreMock.getActivePlan.mockReturnValue({ planId: "plan-1" });
+    const params = buildParams("/revoke-plan", cfg, { SenderId: "123" });
+    const result = await handleCommands(params);
+    expect(result.shouldContinue).toBe(false);
+    expect(result.reply?.text).toContain("Revoked active plan plan-1");
+    expect(planStoreMock.revokePlan).toHaveBeenCalledWith("agent:main:main");
   });
 });
 

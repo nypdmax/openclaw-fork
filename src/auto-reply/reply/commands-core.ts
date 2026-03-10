@@ -23,6 +23,7 @@ import {
 } from "./commands-info.js";
 import { handleModelsCommand } from "./commands-models.js";
 import { handlePluginCommand } from "./commands-plugin.js";
+import { handleRevokePlanCommand } from "./commands-revoke-plan.js";
 import {
   handleAbortTrigger,
   handleActivationCommand,
@@ -184,6 +185,7 @@ export async function handleCommands(params: HandleCommandsParams): Promise<Comm
       handleStatusCommand,
       handleAllowlistCommand,
       handleApproveCommand,
+      handleRevokePlanCommand,
       handleContextCommand,
       handleExportSessionCommand,
       handleWhoamiCommand,

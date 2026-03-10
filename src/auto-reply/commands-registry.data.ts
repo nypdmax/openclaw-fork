@@ -189,6 +189,13 @@ function buildChatCommands(): ChatCommandDefinition[] {
       category: "management",
     }),
     defineChatCommand({
+      key: "revoke-plan",
+      nativeName: "revoke-plan",
+      description: "Revoke current approved execution plan.",
+      textAlias: "/revoke-plan",
+      category: "management",
+    }),
+    defineChatCommand({
       key: "context",
       nativeName: "context",
       description: "Explain how context is built and used.",
