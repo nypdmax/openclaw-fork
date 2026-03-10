@@ -922,3 +922,33 @@ describe("exec approvals policy helpers", () => {
     ).toBe(false);
   });
 });
+
+describe("exec approvals plan matching", () => {
+  it("uses plan satisfaction when allowlist/safeBins/skills miss", () => {
+    const result = evaluateShellAllowlist({
+      command: "npm run build",
+      allowlist: [],
+      safeBins: normalizeSafeBins([]),
+      cwd: process.cwd(),
+      ephemeralPlanStore: {
+        matchCommand: () => ({ matched: true }),
+      } as never,
+      sessionKey: "agent:main:main",
+    });
+    expect(result.allowlistSatisfied).toBe(true);
+    expect(result.segmentSatisfiedBy).toEqual(["plan"]);
+  });
+
+  it("does not match plan without session key", () => {
+    const result = evaluateShellAllowlist({
+      command: "npm run build",
+      allowlist: [],
+      safeBins: normalizeSafeBins([]),
+      cwd: process.cwd(),
+      ephemeralPlanStore: {
+        matchCommand: () => ({ matched: true }),
+      } as never,
+    });
+    expect(result.allowlistSatisfied).toBe(false);
+  });
+});

@@ -191,6 +191,32 @@ describe("exec approval forwarder", () => {
     expect(getFirstDeliveryText(deliver)).toContain("Command:\n```\necho `uname`\necho done\n```");
   });
 
+  it("formats plan batch approval requests", async () => {
+    vi.useFakeTimers();
+    const { deliver, forwarder } = createForwarder({ cfg: TARGETS_CFG });
+    await expect(
+      forwarder.handleRequested({
+        ...baseRequest,
+        request: {
+          ...baseRequest.request,
+          command: "Plan: 2 commands",
+          planBatch: {
+            entries: [
+              { command: "npm install", matchMode: "prefix", intent: "install deps" },
+              { command: "npm run build", matchMode: "strict" },
+            ],
+            riskLevel: "medium",
+          },
+        },
+      }),
+    ).resolves.toBe(true);
+    const text = getFirstDeliveryText(deliver);
+    expect(text).toContain("Exec plan approval required (2 commands)");
+    expect(text).toContain("Risk: medium");
+    expect(text).toContain("`npm install` (prefix) — install deps");
+    expect(text).toContain("`npm run build` (strict)");
+  });
+
   it("returns false when forwarding is disabled", async () => {
     const { deliver, forwarder } = createForwarder({
       cfg: {} as OpenClawConfig,

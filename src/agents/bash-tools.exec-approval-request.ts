@@ -23,6 +23,14 @@ export type RequestExecApprovalDecisionParams = {
   turnSourceTo?: string;
   turnSourceAccountId?: string;
   turnSourceThreadId?: string | number;
+  planBatch?: {
+    entries: Array<{
+      command: string;
+      intent?: string;
+      matchMode?: "strict" | "prefix";
+    }>;
+    riskLevel?: "low" | "medium" | "high";
+  };
 };
 
 type ExecApprovalRequestToolParams = RequestExecApprovalDecisionParams & {
@@ -51,6 +59,7 @@ function buildExecApprovalRequestToolParams(
     turnSourceTo: params.turnSourceTo,
     turnSourceAccountId: params.turnSourceAccountId,
     turnSourceThreadId: params.turnSourceThreadId,
+    planBatch: params.planBatch,
     timeoutMs: DEFAULT_APPROVAL_TIMEOUT_MS,
     twoPhase: true,
   };

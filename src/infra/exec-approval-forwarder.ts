@@ -160,6 +160,10 @@ function formatApprovalCommand(command: string): { inline: boolean; text: string
 }
 
 function buildRequestMessage(request: ExecApprovalRequest, nowMs: number) {
+  const planBatch = request.request.planBatch;
+  if (planBatch?.entries?.length) {
+    return buildPlanBatchMessage(request, nowMs, planBatch);
+  }
   const lines: string[] = ["🔒 Exec approval required", `ID: ${request.id}`];
   const command = formatApprovalCommand(request.request.command);
   if (command.inline) {
@@ -188,6 +192,29 @@ function buildRequestMessage(request: ExecApprovalRequest, nowMs: number) {
   }
   if (request.request.ask) {
     lines.push(`Ask: ${request.request.ask}`);
+  }
+  const expiresIn = Math.max(0, Math.round((request.expiresAtMs - nowMs) / 1000));
+  lines.push(`Expires in: ${expiresIn}s`);
+  lines.push("Reply with: /approve <id> allow-once|allow-always|deny");
+  return lines.join("\n");
+}
+
+function buildPlanBatchMessage(
+  request: ExecApprovalRequest,
+  nowMs: number,
+  planBatch: NonNullable<ExecApprovalRequest["request"]["planBatch"]>,
+) {
+  const lines: string[] = [
+    `🔒 Exec plan approval required (${planBatch.entries.length} commands)`,
+    `ID: ${request.id}`,
+  ];
+  if (planBatch.riskLevel) {
+    lines.push(`Risk: ${planBatch.riskLevel}`);
+  }
+  for (const [index, entry] of planBatch.entries.entries()) {
+    const intent = entry.intent?.trim() ? ` — ${entry.intent.trim()}` : "";
+    const mode = entry.matchMode ?? "prefix";
+    lines.push(`${index + 1}. \`${entry.command}\` (${mode})${intent}`);
   }
   const expiresIn = Math.max(0, Math.round((request.expiresAtMs - nowMs) / 1000));
   lines.push(`Expires in: ${expiresIn}s`);

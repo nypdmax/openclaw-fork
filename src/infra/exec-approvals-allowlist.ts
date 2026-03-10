@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { EphemeralPlanStore } from "./ephemeral-plan-store.js";
 import {
   DEFAULT_SAFE_BINS,
   analyzeShellCommand,
@@ -104,7 +105,7 @@ export type ExecAllowlistEvaluation = {
   segmentSatisfiedBy: ExecSegmentSatisfiedBy[];
 };
 
-export type ExecSegmentSatisfiedBy = "allowlist" | "safeBins" | "skills" | null;
+export type ExecSegmentSatisfiedBy = "allowlist" | "safeBins" | "skills" | "plan" | null;
 export type SkillBinTrustEntry = {
   name: string;
   resolvedPath: string;
@@ -118,6 +119,8 @@ type ExecAllowlistContext = {
   trustedSafeBinDirs?: ReadonlySet<string>;
   skillBins?: readonly SkillBinTrustEntry[];
   autoAllowSkills?: boolean;
+  ephemeralPlanStore?: EphemeralPlanStore;
+  sessionKey?: string;
 };
 
 function pickExecAllowlistContext(params: ExecAllowlistContext): ExecAllowlistContext {
@@ -130,7 +133,16 @@ function pickExecAllowlistContext(params: ExecAllowlistContext): ExecAllowlistCo
     trustedSafeBinDirs: params.trustedSafeBinDirs,
     skillBins: params.skillBins,
     autoAllowSkills: params.autoAllowSkills,
+    ephemeralPlanStore: params.ephemeralPlanStore,
+    sessionKey: params.sessionKey,
   };
+}
+
+function reconstructCommandFromSegment(segment: ExecCommandSegment): string {
+  if (segment.raw && segment.raw.trim().length > 0) {
+    return segment.raw.trim();
+  }
+  return segment.argv.join(" ").trim();
 }
 
 function normalizeSkillBinName(value: string | undefined): string | null {
@@ -238,13 +250,25 @@ function evaluateSegments(
       allowSkills,
       skillBinTrust,
     });
+    const planAllow =
+      !match &&
+      !safe &&
+      !skillAllow &&
+      params.ephemeralPlanStore &&
+      params.sessionKey &&
+      params.ephemeralPlanStore.matchCommand(
+        params.sessionKey,
+        reconstructCommandFromSegment(segment),
+      ).matched;
     const by: ExecSegmentSatisfiedBy = match
       ? "allowlist"
       : safe
         ? "safeBins"
         : skillAllow
           ? "skills"
-          : null;
+          : planAllow
+            ? "plan"
+            : null;
     segmentSatisfiedBy.push(by);
     return Boolean(by);
   });

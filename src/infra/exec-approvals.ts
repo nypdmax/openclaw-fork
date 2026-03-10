@@ -77,6 +77,14 @@ export type ExecApprovalRequestPayload = {
   turnSourceTo?: string | null;
   turnSourceAccountId?: string | null;
   turnSourceThreadId?: string | number | null;
+  planBatch?: {
+    entries: Array<{
+      command: string;
+      intent?: string;
+      matchMode?: "strict" | "prefix";
+    }>;
+    riskLevel?: "low" | "medium" | "high";
+  } | null;
 };
 
 export type ExecApprovalRequest = {

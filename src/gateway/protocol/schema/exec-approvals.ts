@@ -128,6 +128,29 @@ export const ExecApprovalRequestParamsSchema = Type.Object(
     turnSourceTo: Type.Optional(Type.Union([Type.String(), Type.Null()])),
     turnSourceAccountId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
     turnSourceThreadId: Type.Optional(Type.Union([Type.String(), Type.Number(), Type.Null()])),
+    planBatch: Type.Optional(
+      Type.Object(
+        {
+          entries: Type.Array(
+            Type.Object(
+              {
+                command: NonEmptyString,
+                intent: Type.Optional(Type.String()),
+                matchMode: Type.Optional(
+                  Type.Union([Type.Literal("strict"), Type.Literal("prefix")]),
+                ),
+              },
+              { additionalProperties: false },
+            ),
+            { minItems: 1 },
+          ),
+          riskLevel: Type.Optional(
+            Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")]),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     timeoutMs: Type.Optional(Type.Integer({ minimum: 1 })),
     twoPhase: Type.Optional(Type.Boolean()),
   },

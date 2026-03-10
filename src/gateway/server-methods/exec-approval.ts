@@ -60,6 +60,14 @@ export function createExecApprovalHandlers(
         turnSourceTo?: string;
         turnSourceAccountId?: string;
         turnSourceThreadId?: string | number;
+        planBatch?: {
+          entries: Array<{
+            command: string;
+            intent?: string;
+            matchMode?: "strict" | "prefix";
+          }>;
+          riskLevel?: "low" | "medium" | "high";
+        };
         timeoutMs?: number;
         twoPhase?: boolean;
       };
@@ -148,6 +156,7 @@ export function createExecApprovalHandlers(
         turnSourceAccountId:
           typeof p.turnSourceAccountId === "string" ? p.turnSourceAccountId.trim() || null : null,
         turnSourceThreadId: p.turnSourceThreadId ?? null,
+        planBatch: p.planBatch ?? null,
       };
       const record = manager.create(request, timeoutMs, explicitId);
       record.requestedByConnId = client?.connId ?? null;

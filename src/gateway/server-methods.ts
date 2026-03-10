@@ -33,6 +33,7 @@ import { usageHandlers } from "./server-methods/usage.js";
 import { voicewakeHandlers } from "./server-methods/voicewake.js";
 import { webHandlers } from "./server-methods/web.js";
 import { wizardHandlers } from "./server-methods/wizard.js";
+import { guardTcbMutation, isTcbMutationalMethod } from "./tcb-mutation-guard.js";
 
 const CONTROL_PLANE_WRITE_METHODS = new Set(["config.apply", "config.patch", "update.run"]);
 function authorizeGatewayMethod(method: string, client: GatewayRequestOptions["client"]) {
@@ -125,6 +126,28 @@ export async function handleGatewayRequest(
               limit: "3 per 60s",
             },
           },
+        ),
+      );
+      return;
+    }
+  }
+  if (isTcbMutationalMethod(req.method)) {
+    const rawSessionKey =
+      req.params && typeof req.params === "object"
+        ? (req.params as { sessionKey?: unknown }).sessionKey
+        : undefined;
+    const guard = await guardTcbMutation({
+      methodName: req.method,
+      sessionKey: typeof rawSessionKey === "string" ? rawSessionKey : null,
+      ephemeralPlanStore: context.ephemeralPlanStore,
+    });
+    if (!guard.allowed) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `method ${req.method} requires explicit plan approval (${guard.reason})`,
         ),
       );
       return;
