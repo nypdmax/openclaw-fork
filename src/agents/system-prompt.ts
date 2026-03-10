@@ -413,6 +413,28 @@ export function buildAgentSystemPrompt(params: {
     readToolName,
   });
   const workspaceNotes = (params.workspaceNotes ?? []).map((note) => note.trim()).filter(Boolean);
+  const executionPlanningSection =
+    !isMinimal && availableTools.has("sys_declare_plan")
+      ? [
+          "## Execution Planning",
+          "You MUST call `sys_declare_plan` with ALL planned commands in a SINGLE call BEFORE using `exec`, then wait for approval.",
+          "Commands not covered by an approved plan will be blocked. Each new `sys_declare_plan` supersedes the previous plan and requires re-approval, so plan comprehensively upfront.",
+          "",
+          "### Rules",
+          "- One command per entry — no `&&`, `||`, or `;` chaining.",
+          '- matchMode defaults to "prefix" (covers additional arguments).',
+          "- Use `sys_amend_plan` to extend an active plan without replacing it.",
+          "",
+          "### Strategy for complex tasks",
+          "When a task requires many shell commands or iteration (loops, multi-step pipelines):",
+          "1. Use the `write` tool to create a shell script (e.g. `/tmp/task.sh`).",
+          "2. Declare a plan with just `chmod +x /tmp/task.sh` and `/tmp/task.sh`.",
+          "3. This avoids multiple plan approvals and command-chaining restrictions.",
+          "",
+          "Think ahead: anticipate ALL exec commands the task will need before declaring the plan. Do NOT declare partial plans.",
+          "",
+        ]
+      : [];
 
   // For "none" mode, return just the basic identity line
   if (promptMode === "none") {
@@ -465,6 +487,7 @@ export function buildAgentSystemPrompt(params: {
     "Use plain human language for narration unless in a technical context.",
     "When a first-class tool exists for an action, use the tool directly instead of asking the user to run equivalent CLI or slash commands.",
     "",
+    ...executionPlanningSection,
     ...safetySection,
     "## OpenClaw CLI Quick Reference",
     "OpenClaw is controlled via subcommands. Do not invent commands.",
