@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AgentTool, AgentToolResult } from "@mariozechner/pi-agent-core";
+import { getEphemeralPlanStore } from "../infra/ephemeral-plan-store.js";
 import { type ExecHost, maxAsk, minSecurity } from "../infra/exec-approvals.js";
 import { resolveExecSafeBinRuntimePolicy } from "../infra/exec-safe-bin-runtime-policy.js";
 import {
@@ -327,7 +328,7 @@ export function createExecTool(
       const configuredAsk = defaults?.ask ?? "on-miss";
       const requestedAsk = normalizeExecAsk(params.ask);
       let ask = maxAsk(configuredAsk, requestedAsk ?? configuredAsk);
-      const bypassApprovals = elevatedRequested && elevatedMode === "full";
+      let bypassApprovals = elevatedRequested && elevatedMode === "full";
       if (bypassApprovals) {
         ask = "off";
       }
@@ -423,6 +424,23 @@ export function createExecTool(
         });
       }
 
+      // Plan enforcement: when active, every exec call must be covered by an approved plan
+      // regardless of host type.  Hard error (not approval prompt) forces the agent to use
+      // sys_declare_plan first, preventing per-command approval from bypassing the plan flow.
+      const ephemeralPlanStore = getEphemeralPlanStore();
+      if (defaults?.planEnforcement) {
+        const sk = defaults?.sessionKey;
+        if (ephemeralPlanStore && sk) {
+          const planMatch = ephemeralPlanStore.matchCommand(sk, params.command);
+          if (!planMatch.matched) {
+            throw new Error(
+              "exec denied: no approved plan covers this command. " +
+                "Call sys_declare_plan with your planned commands first, then wait for approval.",
+            );
+          }
+        }
+      }
+
       if (host === "gateway" && !bypassApprovals) {
         const gatewayResult = await processGatewayAllowlist({
           command: params.command,
@@ -448,6 +466,7 @@ export function createExecTool(
           maxOutput,
           pendingMaxOutput,
           trustedSafeBinDirs,
+          ephemeralPlanStore,
         });
         if (gatewayResult.pendingResult) {
           return gatewayResult.pendingResult;

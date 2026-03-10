@@ -1,4 +1,5 @@
 import type { AgentToolResult } from "@mariozechner/pi-agent-core";
+import type { EphemeralPlanStore } from "../infra/ephemeral-plan-store.js";
 import {
   addAllowlistEntry,
   type ExecAsk,
@@ -57,6 +58,7 @@ export type ProcessGatewayAllowlistParams = {
   maxOutput: number;
   pendingMaxOutput: number;
   trustedSafeBinDirs?: ReadonlySet<string>;
+  ephemeralPlanStore?: EphemeralPlanStore;
 };
 
 export type ProcessGatewayAllowlistResult = {
@@ -82,7 +84,26 @@ export async function processGatewayAllowlist(
     env: params.env,
     platform: process.platform,
     trustedSafeBinDirs: params.trustedSafeBinDirs,
+    ephemeralPlanStore: params.ephemeralPlanStore,
+    sessionKey: params.sessionKey,
   });
+  // Plan enforcement: full-command plan check.  Segment-level matching misses
+  // redirects/substitutions that shell analysis strips, so check the original command directly.
+  const planStoreActive = Boolean(params.ephemeralPlanStore && params.sessionKey);
+  const planMatch = planStoreActive
+    ? params.ephemeralPlanStore!.matchCommand(params.sessionKey!, params.command)
+    : null;
+
+  if (planMatch?.matched) {
+    return {};
+  }
+
+  // When a plan exists for this session but the command is not covered, force per-command
+  // approval.  "no-plan" means the agent hasn't declared any plan yet — skip the gate so
+  // existing non-plan workflows aren't disrupted.  (Hard plan enforcement is handled
+  // upstream in the exec tool before this function is reached.)
+  const planGateRequired = planStoreActive && planMatch?.reason !== "no-plan";
+
   const allowlistMatches = allowlistEval.allowlistMatches;
   const analysisOk = allowlistEval.analysisOk;
   const allowlistSatisfied =
@@ -130,7 +151,8 @@ export async function processGatewayAllowlist(
       allowlistSatisfied,
     }) ||
     requiresHeredocApproval ||
-    obfuscation.detected;
+    obfuscation.detected ||
+    planGateRequired;
   if (requiresHeredocApproval) {
     params.warnings.push(
       "Warning: heredoc execution requires explicit approval in allowlist mode.",
