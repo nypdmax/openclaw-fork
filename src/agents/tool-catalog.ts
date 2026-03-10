@@ -194,6 +194,22 @@ const CORE_TOOL_DEFINITIONS: CoreToolDefinition[] = [
     includeInOpenClawGroup: true,
   },
   {
+    id: "sys_declare_plan",
+    label: "sys_declare_plan",
+    description: "Declare exec plan for batch approval",
+    sectionId: "automation",
+    profiles: ["coding"],
+    includeInOpenClawGroup: true,
+  },
+  {
+    id: "sys_amend_plan",
+    label: "sys_amend_plan",
+    description: "Amend active exec plan",
+    sectionId: "automation",
+    profiles: ["coding"],
+    includeInOpenClawGroup: true,
+  },
+  {
     id: "gateway",
     label: "gateway",
     description: "Gateway control",

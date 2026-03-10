@@ -1,4 +1,5 @@
 import type { OpenClawConfig } from "../config/config.js";
+import type { EphemeralPlanStore } from "../infra/ephemeral-plan-store.js";
 import { resolvePluginTools } from "../plugins/tools.js";
 import type { GatewayMessageChannel } from "../utils/message-channel.js";
 import { resolveSessionAgentId } from "./agent-scope.js";
@@ -20,6 +21,8 @@ import { createSessionsListTool } from "./tools/sessions-list-tool.js";
 import { createSessionsSendTool } from "./tools/sessions-send-tool.js";
 import { createSessionsSpawnTool } from "./tools/sessions-spawn-tool.js";
 import { createSubagentsTool } from "./tools/subagents-tool.js";
+import { createAmendPlanTool } from "./tools/sys-amend-plan.js";
+import { createDeclarePlanTool } from "./tools/sys-declare-plan.js";
 import { createTtsTool } from "./tools/tts-tool.js";
 import { createWebFetchTool, createWebSearchTool } from "./tools/web-tools.js";
 import { resolveWorkspaceRoot } from "./workspace-dir.js";
@@ -74,6 +77,7 @@ export function createOpenClawTools(options?: {
   senderIsOwner?: boolean;
   /** Ephemeral session UUID — regenerated on /new and /reset. */
   sessionId?: string;
+  planStore?: EphemeralPlanStore;
 }): AnyAgentTool[] {
   const workspaceDir = resolveWorkspaceRoot(options?.workspaceDir);
   const imageTool = options?.agentDir?.trim()
@@ -154,6 +158,18 @@ export function createOpenClawTools(options?: {
       agentSessionKey: options?.agentSessionKey,
       config: options?.config,
     }),
+    ...(options?.planStore
+      ? [
+          createDeclarePlanTool({
+            store: options.planStore,
+            agentSessionKey: options.agentSessionKey,
+          }),
+          createAmendPlanTool({
+            store: options.planStore,
+            agentSessionKey: options.agentSessionKey,
+          }),
+        ]
+      : []),
     createAgentsListTool({
       agentSessionKey: options?.agentSessionKey,
       requesterAgentIdOverride: options?.requesterAgentIdOverride,
