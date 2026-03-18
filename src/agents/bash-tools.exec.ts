@@ -449,7 +449,10 @@ export function createExecTool(
               }
             }
           } else {
-            // RECON/COMPUTE: emit phase progress notification for TUI transparency
+            // RECON/COMPUTE: bypass approval prompts for exploration commands.
+            // These commands have been vetted by the PhaseManager whitelist
+            // and should not trigger processGatewayAllowlist approval prompts.
+            bypassApprovals = true;
             const phaseIcon = phaseResult.phase === "RECON" ? "📖" : "⚙️";
             const truncatedCmd =
               params.command.length > 120 ? `${params.command.slice(0, 117)}...` : params.command;
