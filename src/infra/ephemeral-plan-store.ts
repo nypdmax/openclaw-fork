@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { getPhaseManager } from "./phase-manager.js";
 
 const log = createSubsystemLogger("plan");
 
@@ -450,6 +451,8 @@ export class EphemeralPlanStore {
       revokedBy: "user",
     });
     this.removeByPlanId(plan.planId);
+    // Phase degradation: reset to RECON so LLM returns to exploration mode
+    getPhaseManager().resetToRecon(cleanSessionKey);
   }
 
   getActivePlan(sessionKey: string): EphemeralPlan | null {
@@ -518,6 +521,8 @@ export class EphemeralPlanStore {
         reason: "absolute",
       });
       this.removeByPlanId(plan.planId);
+      // Phase degradation: reset to RECON on plan expiry
+      getPhaseManager().resetToRecon(plan.sessionKey);
       return;
     }
     if (now >= idleExpiredAt) {
@@ -528,6 +533,8 @@ export class EphemeralPlanStore {
         reason: "idle",
       });
       this.removeByPlanId(plan.planId);
+      // Phase degradation: reset to RECON on plan expiry
+      getPhaseManager().resetToRecon(plan.sessionKey);
     }
   }
 

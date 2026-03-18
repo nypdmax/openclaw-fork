@@ -4,6 +4,7 @@ import type { AgentTool, AgentToolResult } from "@mariozechner/pi-agent-core";
 import { getEphemeralPlanStore } from "../infra/ephemeral-plan-store.js";
 import { type ExecHost, maxAsk, minSecurity } from "../infra/exec-approvals.js";
 import { resolveExecSafeBinRuntimePolicy } from "../infra/exec-safe-bin-runtime-policy.js";
+import { getPhaseManager } from "../infra/phase-manager.js";
 import {
   getShellPathFromLoginShell,
   resolveShellEnvFallbackTimeoutMs,
@@ -424,19 +425,35 @@ export function createExecTool(
         });
       }
 
-      // Plan enforcement: when active, every exec call must be covered by an approved plan
-      // regardless of host type.  Hard error (not approval prompt) forces the agent to use
-      // sys_declare_plan first, preventing per-command approval from bypassing the plan flow.
+      // Phase gate: evaluate command against the PhaseManager before planEnforcement.
+      // RECON/COMPUTE commands are allowed to proceed (skipping planEnforcement),
+      // while MUTATE commands are delegated to planEnforcement below.
+      const phaseManager = getPhaseManager();
       const ephemeralPlanStore = getEphemeralPlanStore();
       if (defaults?.planEnforcement) {
         const sk = defaults?.sessionKey;
-        if (ephemeralPlanStore && sk) {
-          const planMatch = ephemeralPlanStore.matchCommand(sk, params.command);
-          if (!planMatch.matched) {
-            throw new Error(
-              "exec denied: no approved plan covers this command. " +
-                "Call sys_declare_plan with your planned commands first, then wait for approval.",
-            );
+        if (sk) {
+          const phaseResult = phaseManager.evaluateCommand(sk, params.command);
+          if (!phaseResult.allowed) {
+            throw new Error(phaseResult.reason);
+          }
+          if (phaseResult.delegateToPlanEnforcement) {
+            // MUTATE phase: fall through to planEnforcement gate
+            if (ephemeralPlanStore) {
+              const planMatch = ephemeralPlanStore.matchCommand(sk, params.command);
+              if (!planMatch.matched) {
+                throw new Error(
+                  "exec denied: no approved plan covers this command. " +
+                    "Call sys_declare_plan with your planned commands first, then wait for approval.",
+                );
+              }
+            }
+          } else {
+            // RECON/COMPUTE: emit phase progress notification for TUI transparency
+            const phaseIcon = phaseResult.phase === "RECON" ? "📖" : "⚙️";
+            const truncatedCmd =
+              params.command.length > 120 ? `${params.command.slice(0, 117)}...` : params.command;
+            logInfo(`${phaseIcon} [${phaseResult.phase}] ${truncatedCmd}`);
           }
         }
       }

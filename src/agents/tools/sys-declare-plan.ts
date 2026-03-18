@@ -4,6 +4,7 @@ import {
   type EphemeralPlanStore,
   computeRiskLevel,
 } from "../../infra/ephemeral-plan-store.js";
+import { getPhaseManager } from "../../infra/phase-manager.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import {
   registerExecApprovalRequest,
@@ -52,6 +53,11 @@ export function createDeclarePlanTool(deps: {
       const agentId = parseAgentSessionKey(sessionKey)?.agentId ?? "main";
       const pending = deps.store.createPlan(sessionKey, agentId, plans);
       const riskLevel: RiskLevel = computeRiskLevel(plans);
+
+      // Phase transition: block further exec until plan is approved
+      const phaseManager = getPhaseManager();
+      phaseManager.transitionToMutatePending(sessionKey);
+
       const commandSummary = `Plan: ${plans.length} exec commands`;
       const registration = await registerExecApprovalRequest({
         id: pending.planId,
@@ -76,6 +82,11 @@ export function createDeclarePlanTool(deps: {
         : await waitForExecApprovalDecision(registration.id);
       if (decision === "allow-once" || decision === "allow-always") {
         deps.store.approvePlan(pending.planId, riskLevel);
+        // Phase transition: unlock MUTATE phase for execution
+        phaseManager.transitionToMutate(sessionKey);
+      } else {
+        // Plan denied: reset to RECON so LLM can continue exploring
+        phaseManager.resetToRecon(sessionKey);
       }
       return jsonResult({
         planId: pending.planId,
