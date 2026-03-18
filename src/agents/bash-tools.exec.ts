@@ -330,6 +330,7 @@ export function createExecTool(
       const requestedAsk = normalizeExecAsk(params.ask);
       let ask = maxAsk(configuredAsk, requestedAsk ?? configuredAsk);
       let bypassApprovals = elevatedRequested && elevatedMode === "full";
+      let phaseTag = "";
       if (bypassApprovals) {
         ask = "off";
       }
@@ -454,9 +455,10 @@ export function createExecTool(
             // and should not trigger processGatewayAllowlist approval prompts.
             bypassApprovals = true;
             const phaseIcon = phaseResult.phase === "RECON" ? "📖" : "⚙️";
+            phaseTag = `${phaseIcon} [${phaseResult.phase}] `;
             const truncatedCmd =
               params.command.length > 120 ? `${params.command.slice(0, 117)}...` : params.command;
-            logInfo(`${phaseIcon} [${phaseResult.phase}] ${truncatedCmd}`);
+            logInfo(`${phaseTag}${truncatedCmd}`);
           }
         }
       }
@@ -607,7 +609,7 @@ export function createExecTool(
               content: [
                 {
                   type: "text",
-                  text: `${getWarningText()}${outcome.aggregated || "(no output)"}`,
+                  text: `${phaseTag}${getWarningText()}${outcome.aggregated || "(no output)"}`,
                 },
               ],
               details: {
