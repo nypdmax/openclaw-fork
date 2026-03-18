@@ -124,5 +124,6 @@ export const GATEWAY_EVENTS = [
   "voicewake.changed",
   "exec.approval.requested",
   "exec.approval.resolved",
+  "exec.phase.progress",
   GATEWAY_EVENT_UPDATE_AVAILABLE,
 ];

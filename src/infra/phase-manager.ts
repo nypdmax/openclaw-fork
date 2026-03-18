@@ -2,6 +2,13 @@ import { createSubsystemLogger } from "../logging/subsystem.js";
 
 const log = createSubsystemLogger("phase");
 
+export type PhaseProgressEvent = {
+  phase: PhaseState;
+  command: string;
+  sessionKey: string;
+  timestamp: number;
+};
+
 // ---------------------------------------------------------------------------
 // Phase state machine types
 // ---------------------------------------------------------------------------
@@ -133,9 +140,15 @@ const MAX_BIN_TOKENS = 3;
 export class PhaseManager {
   private readonly sessions = new Map<string, PhaseSession>();
   private readonly nowMs: () => number;
+  private onProgress: ((event: PhaseProgressEvent) => void) | null = null;
 
   constructor(options?: { nowMs?: () => number }) {
     this.nowMs = options?.nowMs ?? Date.now;
+  }
+
+  /** Set a callback that fires whenever a RECON/COMPUTE command is allowed. */
+  setOnProgress(callback: ((event: PhaseProgressEvent) => void) | null): void {
+    this.onProgress = callback;
   }
 
   getCurrentPhase(sessionKey: string): PhaseState {
@@ -169,6 +182,7 @@ export class PhaseManager {
 
     // Check RECON bins first
     if (this.isReconBin(bin)) {
+      this.emitProgress("RECON" as PhaseState, command, sessionKey);
       return { allowed: true, phase };
     }
 
@@ -189,6 +203,7 @@ export class PhaseManager {
       if (phase === "RECON") {
         this.transitionTo(sessionKey, "COMPUTE");
       }
+      this.emitProgress(this.getCurrentPhase(sessionKey), command, sessionKey);
       return { allowed: true, phase: this.getCurrentPhase(sessionKey) };
     }
 
@@ -351,6 +366,12 @@ export class PhaseManager {
       this.sessions.set(sessionKey, session);
     }
     return session;
+  }
+
+  private emitProgress(phase: PhaseState, command: string, sessionKey: string): void {
+    if (this.onProgress) {
+      this.onProgress({ phase, command, sessionKey, timestamp: this.nowMs() });
+    }
   }
 }
 

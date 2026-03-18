@@ -110,6 +110,12 @@ export async function createGatewayRuntimeState(params: {
   const clients = new Set<GatewayWsClient>();
   const { broadcast, broadcastToConnIds } = createGatewayBroadcaster({ clients });
 
+  // Wire PhaseManager progress events to WebSocket broadcast
+  const { getPhaseManager } = await import("../infra/phase-manager.js");
+  getPhaseManager().setOnProgress((event) => {
+    broadcast("exec.phase.progress", event, { dropIfSlow: true });
+  });
+
   const handleHooksRequest = createGatewayHooksRequestHandler({
     deps: params.deps,
     getHooksConfig: params.hooksConfig,

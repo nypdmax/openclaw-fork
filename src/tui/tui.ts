@@ -959,6 +959,19 @@ export async function runTui(opts: TuiOptions) {
     if (evt.event === "exec.approval.resolved") {
       handleExecApprovalResolved(evt.payload);
     }
+    if (evt.event === "exec.phase.progress") {
+      const data = evt.payload as {
+        phase?: string;
+        command?: string;
+      } | null;
+      if (data?.phase && data?.command) {
+        const icon = data.phase === "RECON" ? "📖" : "⚙️";
+        const truncated =
+          data.command.length > 100 ? `${data.command.slice(0, 97)}...` : data.command;
+        chatLog.addSystem(`${icon} [${data.phase}] ${truncated}`);
+        tui.requestRender();
+      }
+    }
   };
 
   client.onConnected = () => {
