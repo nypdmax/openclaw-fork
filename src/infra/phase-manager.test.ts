@@ -227,6 +227,19 @@ describe("PhaseManager", () => {
       pm.resetToRecon(sk);
       expect(pm.getCurrentPhase(sk)).toBe("RECON");
     });
+
+    it("transitionToMutate from RECON still transitions (logs unexpected warning)", () => {
+      expect(pm.getCurrentPhase(sk)).toBe("RECON");
+      pm.transitionToMutate(sk);
+      expect(pm.getCurrentPhase(sk)).toBe("MUTATE");
+    });
+
+    it("transitionToMutate from COMPUTE logs unexpected warning", () => {
+      pm.evaluateCommand(sk, "jq '.' file.json");
+      expect(pm.getCurrentPhase(sk)).toBe("COMPUTE");
+      pm.transitionToMutate(sk);
+      expect(pm.getCurrentPhase(sk)).toBe("MUTATE");
+    });
   });
 
   // -----------------------------------------------------------------------

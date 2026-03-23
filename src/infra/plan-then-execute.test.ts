@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EphemeralPlanStore } from "./ephemeral-plan-store.js";
 import { normalizeSafeBins } from "./exec-approvals-allowlist.js";
 import { evaluateShellAllowlist, requiresExecApproval } from "./exec-approvals.js";
+import { PhaseManager, getPhaseManager, resetPhaseManagerForTest } from "./phase-manager.js";
 
 /**
  * Simulates the plan-gate logic from processGatewayAllowlist: when the plan store
@@ -177,7 +178,6 @@ describe("plan-then-execute integration", () => {
   });
 });
 
-import { PhaseManager, getPhaseManager, resetPhaseManagerForTest } from "./phase-manager.js";
 
 const sk = "agent:main:default";
 

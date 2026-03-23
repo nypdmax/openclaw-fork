@@ -1,4 +1,5 @@
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { splitShellArgs } from "../utils/shell-argv.js";
 
 const log = createSubsystemLogger("phase");
 
@@ -88,7 +89,10 @@ const RECON_BINS: ReadonlySet<string> = new Set([
  * of script runtimes are included; generic `node script.js` is NOT allowed.
  */
 const COMPUTE_BINS: ReadonlySet<string> = new Set([
-  // script runtimes — read-only subcommands only
+  // Script runtimes — read-only subcommands only.
+  // ⚠️ KNOWN RISK: `-e`/`-c` entries allow arbitrary code execution within
+  // the expression. Mitigations: (1) command visible in real-time TUI notifications,
+  // (2) Shell analysis engine audits arguments. See design doc §5.2.
   "node --check",
   "node -c",
   "node -e",
@@ -283,7 +287,7 @@ export class PhaseManager {
    * Covers: -i, -i'', -i.bak, -ni, -nEi, --in-place, --in-place=SUFFIX
    */
   private sedHasInPlaceFlag(command: string): boolean {
-    const args = this.splitShellArgs(command);
+    const args = splitShellArgs(command) ?? [];
     for (const arg of args.slice(1)) {
       // Long form: --in-place or --in-place=SUFFIX
       if (arg === "--in-place" || arg.startsWith("--in-place=")) {
@@ -300,38 +304,6 @@ export class PhaseManager {
     return false;
   }
 
-  /**
-   * Simple shell argument splitter. Splits on whitespace while respecting
-   * single/double quotes. Does NOT handle escape sequences — sufficient
-   * for bin + flag detection.
-   */
-  private splitShellArgs(command: string): string[] {
-    const args: string[] = [];
-    let current = "";
-    let inSingle = false;
-    let inDouble = false;
-
-    for (const ch of command) {
-      if (ch === "'" && !inDouble) {
-        inSingle = !inSingle;
-        current += ch;
-      } else if (ch === '"' && !inSingle) {
-        inDouble = !inDouble;
-        current += ch;
-      } else if (/\s/.test(ch) && !inSingle && !inDouble) {
-        if (current.length > 0) {
-          args.push(current);
-          current = "";
-        }
-      } else {
-        current += ch;
-      }
-    }
-    if (current.length > 0) {
-      args.push(current);
-    }
-    return args;
-  }
 
   private isReconBin(bin: string): boolean {
     return RECON_BINS.has(bin);
